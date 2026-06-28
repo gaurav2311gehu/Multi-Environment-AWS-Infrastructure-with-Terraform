@@ -1,113 +1,56 @@
-resource "aws_vpc" "myvpc" {
-  cidr_block = var.cidr_block
+resource "aws_vpc" "main" {
+  cidr_block            = var.cidr_block
+  enable_dns_hostnames  = true
+
   tags = {
-    Name = "myvpc"
+    Name = "${var.env}-vpc", Env = var.env
   }
 }
 
-resource "aws_subnet" "public_subnet" {
-  vpc_id            = aws_vpc.myvpc.id
-  cidr_block        = var.public_subnet_cidr
-  availability_zone = "eu-north-1a"
+resource "aws_subnet" "public" {
+  count             = length(var.public_subnets)
+
+  vpc_id            = aws_vpc.this.id
+  cidr_block        = var.public_subnets[count.index]
+  availability_zone = var.azs[count.index]
+  map_public_ip_on_launch = true
+
   tags = {
-    Name = "public_subnet"
+    Name = "${var.env}-public-${count.index + 1}", Env = var.env
   }
 }
 
-resource "aws_subnet" "private_subnet" {
-  vpc_id            = aws_vpc.myvpc.id
-  cidr_block        = var.private_subnet_cidr
-  availability_zone = "eu-north-1a"
+resource "aws_subnet" "private" {
+  count             = length(var.private_subnets)
+
+  vpc_id            = aws_vpc.main.id
+  cidr_block        = var.private_subnets[count.index]
+  availability_zone = var.azs[count.index]
+
   tags = {
-    Name = "private_subnet"
+    Name = "${var.env}-private-${count.index + 1}", Env = var.env
   }
 }
 
-resource "aws_internet_gateway" "my_igw" {
-  vpc_id = aws_vpc.myvpc.id
+resource "aws_internet_gateway" "main" {
+  vpc_id = aws_vpc.main.id
+
   tags = {
-    Name = "my_igw"
+    Name = "${var.env}-igw", Env = var.env
   }
 }
 
-resource "aws_route_table" "public_route_table" {
-  vpc_id = aws_vpc.myvpc.id
+resource "aws_nat_gateway" "main" {
+  allocation_id = aws_eip.main.id
+  subnet_id     = aws_subnet.public[0].id
+
   tags = {
-    Name = "public_route_table"
+    Name = "${var.env}-nat", Env = var.env
   }
 }
 
-resource "aws_route" "public_route" {
-  route_table_id         = aws_route_table.public_route_table.id
-  destination_cidr_block = "0.0.0.0/0"
-  gateway_id             = aws_internet_gateway.my_igw.id
-} 
-
-resource "aws_route_table_association" "public_route_table_association" {
-  subnet_id      = aws_subnet.public_subnet.id
-  route_table_id = aws_route_table.public_route_table.id
-}
-
-resource "aws_route_table" "private_route_table" {
-  vpc_id = aws_vpc.myvpc.id
-  tags = {
-    Name = "private_route_table"
-  }
-}
-
-resource "aws_route_table_association" "private_route_table_association" {
-  subnet_id      = aws_subnet.private_subnet.id
-  route_table_id = aws_route_table.private_route_table.id
-}
-
-resource "aws_nat_gateway" "my_nat_gateway" {
-  allocation_id = aws_eip.nat_eip.id
-  subnet_id     = aws_subnet.public_subnet.id
-  tags = {
-    Name = "my_nat_gateway"
-  }
-}
-
-resource "aws_route" "private_nat_route" {
-  route_table_id         = aws_route_table.private_route_table.id
-  destination_cidr_block = "0.0.0.0/0"
-  nat_gateway_id             = aws_nat_gateway.my_nat_gateway.id
-}
-
-resource "aws_security_group" "my_security_group" {
-  name        = "my_security_group"
-  description = "Allow SSH and HTTP"
-  vpc_id      = aws_vpc.myvpc.id
-
-  ingress {
-    from_port   = 22
-    to_port     = 22
-    protocol    = "tcp"
-    cidr_blocks = var.cidr_blocks
-
-    }
-
-    ingress {
-    from_port   = 80
-    to_port     = 80
-    protocol    = "tcp"
-    cidr_blocks = var.cidr_blocks
-  }
-}
-
-resource "aws_security_group" "private_security_group" {
-  name        = "private_security_group"
-  description = "Allow internal traffic"
-  vpc_id      = aws_vpc.myvpc.id
-
-  ingress {
-    from_port   = 22
-    to_port     = 22
-    protocol    = "tcp"
-    cidr_blocks = var.cidr_blocks
-  }
-}
-
-resource "aws_eip" "nat_eip" {
+resource "aws_eip" "main" {
+  count = length(var.azs)
   domain = "vpc"
+
 }

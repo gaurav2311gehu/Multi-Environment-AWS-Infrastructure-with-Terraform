@@ -1,9 +1,20 @@
-resource "aws_s3_bucket" "my_bucket" {
-  bucket = "${var.environment}-example-bucket"
-  acl    = "private"
+resource "aws_s3_bucket_versioning" "versioning" {
 
-  tags = {
-    Name        = "${var.environment}-example-bucket"
-    Environment = var.environment
+  bucket = aws_s3_bucket.app_bucket.id
+
+  versioning_configuration {
+    status = "Enabled"
   }
 }
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "sse" {
+
+  bucket = aws_s3_bucket.app_bucket.id
+
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
+}
+

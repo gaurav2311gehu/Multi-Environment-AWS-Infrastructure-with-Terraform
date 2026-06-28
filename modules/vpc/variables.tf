@@ -1,16 +1,5 @@
-variable "cidr_block" {
-  default = "10.0.0.0/16"
-}
-
-variable "public_subnet_cidr" {
-  default = "10.0.1.0/24"
-}
-
-variable "private_subnet_cidr" {
-  default = "10.0.2.0/24"
-}
-
-variable "cidr_blocks" {
-  type = list(string)
-  default = ["0.0.0.0/0"]
-}
+variable "env"        {}
+variable "cidr_block" {}
+variable "azs"        { type = list(string) }
+variable "private_subnets" { type = list(string) }
+variable "public_subnets"  { type = list(string) }
